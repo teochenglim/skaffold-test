@@ -1,0 +1,47 @@
+apiVersion: skaffold/v4beta11
+kind: Config
+metadata:
+  name: streamlit-starter
+
+manifests:
+  rawYaml:
+    - k8s/deployment.yaml
+
+build:
+  tagPolicy:
+    envTemplate:
+      template: "dev-{{.USER}}"
+  artifacts:
+    - image: teochenglim/streamlit-starter
+      custom:
+        buildCommand: |
+          buildctl --addr tcp://127.0.0.1:32219 build \
+            --frontend dockerfile.v0 \
+            --local context=. \
+            --local dockerfile=. \
+            --output type=image,name={{.IMAGE}}:{{.TAG}},push=true \
+            --import-cache type=registry,ref=docker.io/teochenglim/streamlit-starter-cache:latest \
+            --export-cache type=registry,mode=max,ref=docker.io/teochenglim/streamlit-starter-cache:latest
+        dependencies:
+          paths:
+            - Dockerfile
+            - requirements.txt
+            - src/app.py         # change to src/app.py if that’s your layout
+            - src/**
+      sync:
+        manual:
+          - src: "src/app.py"    # or "src/app.py"
+            dest: "/app"
+          - src: "src/**/*.py"
+            dest: "/app/src"
+
+deploy:
+  kubectl:
+    defaultNamespace: default
+
+portForward:
+  - resourceType: deployment
+    resourceName: streamlit-starter
+    namespace: default
+    port: 8501
+    localPort: 8501
